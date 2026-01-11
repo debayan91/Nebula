@@ -12,7 +12,17 @@ def stop_instance(instance_id: str, region: str) -> bool:
         ec2 = boto3.client('ec2', region_name=region)
         response = ec2.describe_instances(InstanceIds=[instance_id])
         
-        state = response['Reservations'][0]['Instances'][0]['State']['Name']
+        reservations = response.get('Reservations', [])
+        if not reservations:
+            log.warn("ACT", "Instance not found — may already be terminated")
+            return True
+            
+        instances = reservations[0].get('Instances', [])
+        if not instances:
+            log.warn("ACT", "Instance not found — may already be terminated")
+            return True
+            
+        state = instances[0]['State']['Name']
         
         if state in ("stopped", "stopping", "terminated"):
             log.info("ACT", "Instance already inactive, skipping stop", state=state)
@@ -27,6 +37,9 @@ def stop_instance(instance_id: str, region: str) -> bool:
         log.info("ACT", "Instance not in a running state, skipping stop", state=state)
         return True
         
+    except IndexError:
+        log.warn("ACT", "Instance not found — may already be terminated")
+        return True
     except ClientError as e:
         if e.response.get('Error', {}).get('Code') == 'InvalidInstanceID.NotFound':
             log.warn("ACT", "Instance not found — may already be terminated")

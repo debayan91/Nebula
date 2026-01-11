@@ -1,1 +1,20 @@
+# Used by AWS cloud adapter
+boto3>=1.34.0
 
+# Transitively required by boto3, explicit inclusion for security and bugfix visibility
+botocore>=1.34.0
+
+# Used by the demo app for API endpoints
+fastapi>=0.110.0
+
+# Used by adapters.db and demo_app for database operations (avoids pg headers)
+psycopg2-binary>=2.9.0
+
+# Used by config.py to load environment variables
+python-dotenv>=1.0.0
+
+# Used by sensor.py, cloudflare.py, and telegram.py for HTTP requests
+requests>=2.31.0
+
+# Used by the demo app as the ASGI server
+uvicorn[standard]>=0.29.0
