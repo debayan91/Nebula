@@ -21,11 +21,9 @@ def promote_replica(db_url: str, timeout: float = 10.0) -> bool:
     log.info("ACT", "Attempting to promote replica to primary")
     conn = None
     try:
-        conn = psycopg2.connect(db_url)
+        conn = psycopg2.connect(db_url, options=f"-c statement_timeout={int(timeout * 1000)}")
         conn.autocommit = True
         with conn.cursor() as cur:
-            cur.execute(f"SET statement_timeout = {int(timeout * 1000)}")
-            
             cur.execute("SELECT pg_is_in_recovery();")
             in_recovery = cur.fetchone()[0]
             
@@ -59,15 +57,20 @@ def get_replication_lag(db_url: str, timeout: float = 5.0) -> Optional[float]:
     """
     Measures the replication lag on the replica instance in seconds.
     
+    If the server is no longer a replica (promoted to primary), returns None.
     If the instance has never replayed any transactions (NULL), returns 0.0.
     Returns None on exception.
     """
     conn = None
     try:
-        conn = psycopg2.connect(db_url)
+        conn = psycopg2.connect(db_url, options=f"-c statement_timeout={int(timeout * 1000)}")
         conn.autocommit = True
         with conn.cursor() as cur:
-            cur.execute(f"SET statement_timeout = {int(timeout * 1000)}")
+            cur.execute("SELECT pg_is_in_recovery();")
+            in_recovery = cur.fetchone()[0]
+            if not in_recovery:
+                return None
+                
             cur.execute("""
                 SELECT EXTRACT(EPOCH FROM (now() - pg_last_xact_replay_timestamp())) AS lag_seconds;
             """)
@@ -92,9 +95,8 @@ def verify_writable(db_url: str, timeout: float = 5.0) -> bool:
     """
     conn = None
     try:
-        conn = psycopg2.connect(db_url)
+        conn = psycopg2.connect(db_url, options=f"-c statement_timeout={int(timeout * 1000)}")
         with conn.cursor() as cur:
-            cur.execute(f"SET statement_timeout = {int(timeout * 1000)}")
             cur.execute("BEGIN;")
             cur.execute("CREATE TEMP TABLE IF NOT EXISTS _nebula_write_probe (ts TIMESTAMPTZ DEFAULT now());")
             cur.execute("INSERT INTO _nebula_write_probe DEFAULT VALUES;")
@@ -124,12 +126,11 @@ def get_primary_status(db_url: str, timeout: float = 5.0) -> dict:
     
     conn = None
     try:
-        conn = psycopg2.connect(db_url)
+        conn = psycopg2.connect(db_url, options=f"-c statement_timeout={int(timeout * 1000)}")
         conn.autocommit = True
         status["connected"] = True
         
         with conn.cursor() as cur:
-            cur.execute(f"SET statement_timeout = {int(timeout * 1000)}")
             cur.execute("SELECT pg_is_in_recovery();")
             row = cur.fetchone()
             status["in_recovery"] = row[0] if row else None
