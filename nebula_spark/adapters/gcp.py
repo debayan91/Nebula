@@ -4,16 +4,15 @@ from nebula_spark.logger import log
 def stop_instance(project: str, zone: str, instance_name: str) -> bool:
     """
     Stops the GCP secondary VM using the gcloud CLI.
-    Uses --no-wait to execute asynchronously without blocking the sequence.
+    Uses --async to execute asynchronously without blocking the sequence.
     Swallows all exceptions and returns False on failure.
     """
     cmd = [
-        "gcloud", "compute", "instances", "stop",
+        "gcloud", "--quiet", "compute", "instances", "stop",
         instance_name,
         f"--zone={zone}",
         f"--project={project}",
-        "--quiet",
-        "--no-wait"
+        "--async"
     ]
     
     log.info("ACT", "Issuing gcloud stop command", instance_name=instance_name, zone=zone)
