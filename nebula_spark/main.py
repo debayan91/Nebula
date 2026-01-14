@@ -47,7 +47,7 @@ def main() -> None:
     
     while True:
         try:
-            iteration_start = time.time()
+            iteration_start = time.monotonic()
             
             # Step A — Get adaptive timeout from processor
             timeout = processor.get_adaptive_timeout()
@@ -60,7 +60,7 @@ def main() -> None:
             )
             
             # Step C — Log iteration summary
-            iteration_ms = (time.time() - iteration_start) * 1000.0
+            iteration_ms = (time.monotonic() - iteration_start) * 1000.0
             log.info("OBSERVE", "Iteration complete",
                      status=sensor_result.get("status"),
                      api=sensor_result.get("checks", {}).get("api"),

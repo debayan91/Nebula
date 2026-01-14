@@ -12,19 +12,19 @@ def check_health(health_url: str, db_url: str, timeout: float = 4.0) -> dict:
     Checks the application HTTP endpoint and direct DB connectivity.
     Also measures replication lag using db.get_replication_lag().
     """
-    start_total = time.time()
+    start_total = time.monotonic()
     
     # Part A — API check
     api_ok = False
     check_duration_ms = 0.0
-    start_api = time.time()
+    start_api = time.monotonic()
     try:
         response = requests.get(health_url, timeout=timeout)
         api_ok = response.status_code < 400
     except Exception:
         api_ok = False
     finally:
-        check_duration_ms = (time.time() - start_api) * 1000.0
+        check_duration_ms = (time.monotonic() - start_api) * 1000.0
         
     # Part B — DB check
     db_ok = False
@@ -48,7 +48,7 @@ def check_health(health_url: str, db_url: str, timeout: float = 4.0) -> dict:
         status = "down"
         
     # Part D — Timing
-    total_duration_ms = (time.time() - start_total) * 1000.0
+    total_duration_ms = (time.monotonic() - start_total) * 1000.0
     
     result = {
         "status": status,
@@ -81,19 +81,19 @@ def check_secondary_health(health_url: str, db_url: str, timeout: float = 4.0) -
     Called by the Actuator to confirm the secondary system is healthy after promotion.
     Does not measure replication lag since the secondary is now primary.
     """
-    start_total = time.time()
+    start_total = time.monotonic()
     
     # API check
     api_ok = False
     check_duration_ms = 0.0
-    start_api = time.time()
+    start_api = time.monotonic()
     try:
         response = requests.get(health_url, timeout=timeout)
         api_ok = response.status_code < 400
     except Exception:
         api_ok = False
     finally:
-        check_duration_ms = (time.time() - start_api) * 1000.0
+        check_duration_ms = (time.monotonic() - start_api) * 1000.0
         
     # DB check
     db_ok = False
@@ -110,7 +110,7 @@ def check_secondary_health(health_url: str, db_url: str, timeout: float = 4.0) -
     else:
         status = "down"
         
-    total_duration_ms = (time.time() - start_total) * 1000.0
+    total_duration_ms = (time.monotonic() - start_total) * 1000.0
     
     result = {
         "status": status,
@@ -144,9 +144,9 @@ def measure_rtt(url: str, timeout: float = 4.0) -> Optional[float]:
     Used by Dynatune to build a rolling RTT window.
     Measures pure round-trip time to the primary health endpoint.
     """
-    start = time.time()
+    start = time.monotonic()
     try:
         requests.get(url, timeout=timeout)
-        return float(time.time() - start)
+        return float(time.monotonic() - start)
     except Exception:
         return None
