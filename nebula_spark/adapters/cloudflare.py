@@ -21,7 +21,7 @@ def update_dns(zone_id: str, record_id: str, new_ip: str, api_token: str, domain
     
     log.info("ACT", "Updating Cloudflare DNS", domain=domain, new_ip=new_ip)
     
-    response = requests.put(url, headers=headers, json=payload, timeout=10.0)
+    response = requests.patch(url, headers=headers, json=payload, timeout=10.0)
     
     if response.status_code != 200:
         log.error("ACT", f"Cloudflare API returned {response.status_code}: {response.text}")
