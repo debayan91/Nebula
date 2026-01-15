@@ -34,8 +34,8 @@ def promote_replica(db_url: str, timeout: float = 10.0) -> bool:
             log.info("ACT", "Instance is in recovery. Executing pg_promote()")
             cur.execute("SELECT pg_promote();")
             
-            start_time = time.time()
-            while time.time() - start_time < timeout:
+            start_time = time.monotonic()
+            while time.monotonic() - start_time < timeout:
                 cur.execute("SELECT pg_is_in_recovery();")
                 in_recovery_poll = cur.fetchone()[0]
                 if not in_recovery_poll:

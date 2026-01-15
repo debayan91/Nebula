@@ -27,7 +27,7 @@ def execute_failover(sensor_output: dict) -> bool:
     Executes the failover sequence in 7 strict steps.
     Returns True if failover completed successfully, False if aborted.
     """
-    start_time = time.time()
+    start_time = time.monotonic()
     
     # STEP 1 — STATE LOCK (FATAL)
     try:
@@ -119,7 +119,7 @@ def execute_failover(sensor_output: dict) -> bool:
         state.mark_failover_complete()
         log.info("ACT", "Failover complete. Primary is now GCP.")
         
-        total_duration_seconds = time.time() - start_time
+        total_duration_seconds = time.monotonic() - start_time
         
         telegram.send(
             telegram.failover_complete_msg(
