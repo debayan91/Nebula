@@ -5,7 +5,7 @@ from nebula_spark.logger import log
 from nebula_spark.state import state
 from nebula_spark import config
 from nebula_spark import sensor
-from nebula_spark.adapters import db, aws, cloudflare, telegram
+from nebula_spark.adapters import db, aws, cloudflare, telegram, do
 
 def _build_secondary_health_url(primary_url: str, secondary_ip: str) -> str:
     """
@@ -63,7 +63,7 @@ def execute_failover(sensor_output: dict) -> bool:
 
     # STEP 3 — DATABASE PROMOTION (FATAL)
     try:
-        log.info("ACT", "Promoting GCP PostgreSQL replica to primary")
+        log.info("ACT", "Promoting DO PostgreSQL replica to primary")
         db.promote_replica(config.SECONDARY_DB_URL, timeout=30.0)
         log.info("ACT", "PostgreSQL promotion successful")
     except Exception as e:
@@ -74,15 +74,15 @@ def execute_failover(sensor_output: dict) -> bool:
 
     # STEP 4 — DNS SWITCH (FATAL)
     try:
-        log.info("ACT", "Updating Cloudflare DNS to GCP IP")
+        log.info("ACT", "Updating Cloudflare DNS to DO IP")
         cloudflare.update_dns(
             zone_id=config.CF_ZONE_ID,
             record_id=config.CF_RECORD_ID,
-            new_ip=config.GCP_PUBLIC_IP,
+            new_ip=config.DO_PUBLIC_IP,
             api_token=config.CF_API_TOKEN,
             domain=config.CF_DOMAIN
         )
-        log.info("ACT", "DNS updated", domain=config.CF_DOMAIN, new_ip=config.GCP_PUBLIC_IP)
+        log.info("ACT", "DNS updated", domain=config.CF_DOMAIN, new_ip=config.DO_PUBLIC_IP)
     except Exception as e:
         log.error("ACT", "DNS update failed — aborting failover", error=str(e))
         state.set_failover_in_progress(False)
@@ -97,12 +97,14 @@ def execute_failover(sensor_output: dict) -> bool:
             log.info("ACT", "AWS instance isolation issued")
         else:
             log.warn("ACT", "AWS isolation failed — split-brain risk elevated")
+            
+        do.stop_instance(config.DO_DROPLET_ID, config.DO_API_TOKEN)
     except Exception as e:
         log.warn("ACT", "AWS isolation failed — split-brain risk elevated", error=str(e))
 
     # STEP 6 — POST-FAILOVER VERIFICATION (NON-FATAL)
     try:
-        secondary_health_url = _build_secondary_health_url(config.PRIMARY_HEALTH_URL, config.GCP_PUBLIC_IP)
+        secondary_health_url = _build_secondary_health_url(config.PRIMARY_HEALTH_URL, config.DO_PUBLIC_IP)
         sec_health = sensor.check_secondary_health(secondary_health_url, config.SECONDARY_DB_URL)
         
         is_writable = db.verify_writable(config.SECONDARY_DB_URL)
@@ -117,14 +119,14 @@ def execute_failover(sensor_output: dict) -> bool:
     # STEP 7 — STATE UPDATE (FATAL)
     try:
         state.mark_failover_complete()
-        log.info("ACT", "Failover complete. Primary is now GCP.")
+        log.info("ACT", "Failover complete. Primary is now DO.")
         
         total_duration_seconds = time.monotonic() - start_time
         
         telegram.send(
             telegram.failover_complete_msg(
                 duration_seconds=total_duration_seconds,
-                new_ip=config.GCP_PUBLIC_IP,
+                new_ip=config.DO_PUBLIC_IP,
                 domain=config.CF_DOMAIN
             ),
             bot_token=config.TELEGRAM_BOT_TOKEN,
@@ -135,4 +137,3 @@ def execute_failover(sensor_output: dict) -> bool:
         return True
 
     return True
-
