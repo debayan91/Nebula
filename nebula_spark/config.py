@@ -16,19 +16,15 @@ AWS_SECRET_ACCESS_KEY: str = _get_required("AWS_SECRET_ACCESS_KEY")
 AWS_REGION: str = _get_required("AWS_REGION")
 AWS_INSTANCE_ID: str = _get_required("AWS_INSTANCE_ID")
 
-# GCP
-GCP_PROJECT: str = _get_required("GCP_PROJECT")
-GCP_ZONE: str = _get_required("GCP_ZONE")
-GCP_INSTANCE_NAME: str = _get_required("GCP_INSTANCE_NAME")
+DO_DROPLET_ID: str = os.environ.get("DO_DROPLET_ID", "")
+DO_API_TOKEN: str = os.environ.get("DO_API_TOKEN", "")
+DO_PUBLIC_IP: str = os.environ.get("DO_PUBLIC_IP", "")
 
 # Cloudflare
 CF_API_TOKEN: str = _get_required("CF_API_TOKEN")
 CF_ZONE_ID: str = _get_required("CF_ZONE_ID")
 CF_RECORD_ID: str = _get_required("CF_RECORD_ID")
 CF_DOMAIN: str = _get_required("CF_DOMAIN")
-
-# GCP secondary IP (DNS failover target)
-GCP_PUBLIC_IP: str = _get_required("GCP_PUBLIC_IP")
 
 # Database
 PRIMARY_DB_URL: str = _get_required("PRIMARY_DB_URL")
@@ -51,3 +47,16 @@ DYNATUNE_BETA: float = float(os.getenv("DYNATUNE_BETA", "4.0"))
 WIREGUARD_PRIMARY_IP: str = os.getenv("WIREGUARD_PRIMARY_IP", "10.0.0.1")
 WIREGUARD_SECONDARY_IP: str = os.getenv("WIREGUARD_SECONDARY_IP", "10.0.0.2")
 STATE_FILE_PATH: str = os.getenv("STATE_FILE_PATH", "nebula_state.json")
+
+# VALIDATION: Safe import-time guard against explicitly empty strings
+REQUIRED = [
+    "PRIMARY_HEALTH_URL", "PRIMARY_DB_URL", "SECONDARY_DB_URL", "DO_PUBLIC_IP",
+    "DO_DROPLET_ID", "DO_API_TOKEN",
+    "CF_ZONE_ID", "CF_RECORD_ID", "CF_API_TOKEN", "CF_DOMAIN",
+    "AWS_INSTANCE_ID", "AWS_REGION",
+    "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"
+]
+
+missing = [k for k in REQUIRED if not globals().get(k)]
+if missing:
+    raise RuntimeError(f"Missing required config: {missing}")

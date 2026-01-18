@@ -1,0 +1,271 @@
+{
+ "Description": "Nebula Spark — AWS Primary Infrastructure",
+ "Resources": {
+  "NebulaSGCB6F1AE9": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "Nebula Spark primary node",
+    "GroupName": "nebula-spark-sg",
+    "SecurityGroupEgress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Allow all outbound traffic by default",
+      "IpProtocol": "-1"
+     }
+    ],
+    "SecurityGroupIngress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "SSH",
+      "FromPort": 22,
+      "IpProtocol": "tcp",
+      "ToPort": 22
+     },
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Demo app health",
+      "FromPort": 8080,
+      "IpProtocol": "tcp",
+      "ToPort": 8080
+     },
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "PostgreSQL - TEMP open, lock down with gcpIp later",
+      "FromPort": 5432,
+      "IpProtocol": "tcp",
+      "ToPort": 5432
+     }
+    ],
+    "VpcId": "vpc-0d5527ad6e3a5e28f"
+   },
+   "Metadata": {
+    "aws:cdk:path": "NebulaStack/NebulaSG/Resource"
+   }
+  },
+  "NebulaKeyPair72151A56": {
+   "Type": "AWS::EC2::KeyPair",
+   "Properties": {
+    "KeyFormat": "pem",
+    "KeyName": "nebula-spark-key",
+    "KeyType": "rsa"
+   },
+   "Metadata": {
+    "aws:cdk:path": "NebulaStack/NebulaKeyPair/Resource"
+   }
+  },
+  "NebulaPrimaryInstanceRoleFC6957A7": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "ec2.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "NebulaStack/NebulaPrimary"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "NebulaStack/NebulaPrimary/InstanceRole/Resource"
+   }
+  },
+  "NebulaPrimaryInstanceProfileB13648BC": {
+   "Type": "AWS::IAM::InstanceProfile",
+   "Properties": {
+    "Roles": [
+     {
+      "Ref": "NebulaPrimaryInstanceRoleFC6957A7"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "NebulaStack/NebulaPrimary/InstanceProfile"
+   }
+  },
+  "NebulaPrimary80F1481F": {
+   "Type": "AWS::EC2::Instance",
+   "Properties": {
+    "AvailabilityZone": "ap-south-2a",
+    "BlockDeviceMappings": [
+     {
+      "DeviceName": "/dev/sda1",
+      "Ebs": {
+       "VolumeSize": 20,
+       "VolumeType": "gp3"
+      }
+     }
+    ],
+    "IamInstanceProfile": {
+     "Ref": "NebulaPrimaryInstanceProfileB13648BC"
+    },
+    "ImageId": "ami-04d1c5d5066b58e37",
+    "InstanceType": "t3.micro",
+    "KeyName": {
+     "Ref": "NebulaKeyPair72151A56"
+    },
+    "SecurityGroupIds": [
+     {
+      "Fn::GetAtt": [
+       "NebulaSGCB6F1AE9",
+       "GroupId"
+      ]
+     }
+    ],
+    "SubnetId": "subnet-016f01db9b42aaf64",
+    "Tags": [
+     {
+      "Key": "Name",
+      "Value": "NebulaStack/NebulaPrimary"
+     }
+    ],
+    "UserData": {
+     "Fn::Base64": "#!/bin/bash\napt-get update -y\napt-get install -y postgresql postgresql-contrib python3-pip python3-venv git\nsudo -u postgres psql -c \"ALTER SYSTEM SET wal_level = 'replica';\"\nsudo -u postgres psql -c \"ALTER SYSTEM SET max_wal_senders = 3;\"\nsudo -u postgres psql -c \"ALTER SYSTEM SET wal_keep_size = '64MB';\"\nsudo -u postgres psql -c \"ALTER SYSTEM SET listen_addresses = '*';\"\nsudo -u postgres psql -c \"CREATE DATABASE nebuladb;\"\nsudo -u postgres psql -c \"CREATE USER nebula WITH ENCRYPTED PASSWORD 'YourStrongPass123';\"\nsudo -u postgres psql -c \"GRANT ALL PRIVILEGES ON DATABASE nebuladb TO nebula;\"\nsudo -u postgres psql -c \"CREATE USER replicator WITH REPLICATION ENCRYPTED PASSWORD 'YourReplPass456';\"\necho \"host all         nebula      0.0.0.0/0 md5\" >> /etc/postgresql/14/main/pg_hba.conf\necho \"host replication replicator  0.0.0.0/0 md5\" >> /etc/postgresql/14/main/pg_hba.conf\nsystemctl restart postgresql\nsystemctl enable postgresql\nmkdir -p /home/ubuntu/nebula-app\ncd /home/ubuntu/nebula-app && python3 -m venv venv\n/home/ubuntu/nebula-app/venv/bin/pip install flask\ncat > /home/ubuntu/nebula-app/app.py << 'PYEOF'\nfrom flask import Flask, jsonify\napp = Flask(__name__)\n\n@app.route('/health')\ndef health():\n    return jsonify({'status': 'ok', 'source': 'aws-primary'}), 200\n\nif __name__ == '__main__':\n    app.run(host='0.0.0.0', port=8080)\nPYEOF\nchown -R ubuntu:ubuntu /home/ubuntu/nebula-app\ncat > /etc/systemd/system/nebula-app.service << 'SVCEOF'\n[Unit]\nDescription=Nebula Spark Demo App\nAfter=network.target\n\n[Service]\nUser=ubuntu\nWorkingDirectory=/home/ubuntu/nebula-app\nExecStart=/home/ubuntu/nebula-app/venv/bin/python app.py\nRestart=always\nRestartSec=3\n\n[Install]\nWantedBy=multi-user.target\nSVCEOF\nsystemctl daemon-reload\nsystemctl enable nebula-app\nsystemctl start nebula-app"
+    }
+   },
+   "DependsOn": [
+    "NebulaPrimaryInstanceRoleFC6957A7"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "NebulaStack/NebulaPrimary/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/1WJQQ6CMBAA38K9rFI5ePdgjAcJPMDUusQVaEm7DSFN/27Q9OBpJjMSZH2EfaEWX+rnUI70gNix0oNo0dvgNAq1+HtELSF2qIMjXs/OhlmcevMfrrg2itw2sl6MZ2U0bi17EqQmiK0dvzkz78bZnkZMaYu3wHPgJJqVX9bsDlBVUBdvT1S6YJgmhPbHD1Hc5grKAAAA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "NebulaStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "AWSPUBLICIP": {
+   "Value": {
+    "Fn::GetAtt": [
+     "NebulaPrimary80F1481F",
+     "PublicIp"
+    ]
+   }
+  },
+  "AWSINSTANCEID": {
+   "Value": {
+    "Ref": "NebulaPrimary80F1481F"
+   }
+  },
+  "AWSREGION": {
+   "Value": "ap-south-2"
+  },
+  "PRIMARYDBURL": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "postgresql://nebula:YourStrongPass123@",
+      {
+       "Fn::GetAtt": [
+        "NebulaPrimary80F1481F",
+        "PublicIp"
+       ]
+      },
+      ":5432/nebuladb"
+     ]
+    ]
+   }
+  },
+  "SSHCOMMAND": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "ssh -i nebula-spark-key.pem ubuntu@",
+      {
+       "Fn::GetAtt": [
+        "NebulaPrimary80F1481F",
+        "PublicIp"
+       ]
+      }
+     ]
+    ]
+   }
+  },
+  "HEALTHCHECK": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "curl http://",
+      {
+       "Fn::GetAtt": [
+        "NebulaPrimary80F1481F",
+        "PublicIp"
+       ]
+      },
+      ":8080/health"
+     ]
+    ]
+   }
+  },
+  "KEYPAIRSSMPATH": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "aws ssm get-parameter --name /ec2/keypairs/",
+      {
+       "Fn::GetAtt": [
+        "NebulaKeyPair72151A56",
+        "KeyPairId"
+       ]
+      },
+      " --with-decryption --query Parameter.Value --output text > nebula-spark-key.pem && chmod 400 nebula-spark-key.pem"
+     ]
+    ]
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

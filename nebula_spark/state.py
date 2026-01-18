@@ -5,6 +5,7 @@ from typing import Dict, Any, Optional
 from datetime import datetime, timezone
 
 from nebula_spark import config
+from nebula_spark.logger import log
 
 DEFAULT_STATE = {
     "status": "healthy",
@@ -24,23 +25,33 @@ class StateManager:
 
     def _load(self):
         with self._lock:
+            tmp_path = self._file_path + ".tmp"
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+                    
             if os.path.exists(self._file_path):
                 try:
                     with open(self._file_path, "r", encoding="utf-8") as f:
                         data = json.load(f)
                         self._state = {**DEFAULT_STATE, **data}
-                except (json.JSONDecodeError, IOError):
+                except (json.JSONDecodeError, FileNotFoundError, IOError) as e:
+                    log.warn("SYSTEM", "State file load failed or corrupted, loading defaults.", error=str(e))
                     self._state = DEFAULT_STATE.copy()
             else:
                 self._state = DEFAULT_STATE.copy()
                 self._save_locked()
 
     def _save_locked(self):
+        tmp_path = self._file_path + ".tmp"
         try:
-            with open(self._file_path, "w", encoding="utf-8") as f:
+            with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(self._state, f, indent=2)
-        except IOError:
-            pass
+            os.replace(tmp_path, self._file_path)
+        except IOError as e:
+            log.error("SYSTEM", "State file save failed", error=str(e))
 
     def get(self) -> Dict[str, Any]:
         with self._lock:
