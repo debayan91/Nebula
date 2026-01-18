@@ -16,9 +16,11 @@ AWS_SECRET_ACCESS_KEY: str = _get_required("AWS_SECRET_ACCESS_KEY")
 AWS_REGION: str = _get_required("AWS_REGION")
 AWS_INSTANCE_ID: str = _get_required("AWS_INSTANCE_ID")
 
-DO_DROPLET_ID: str = os.environ.get("DO_DROPLET_ID", "")
-DO_API_TOKEN: str = os.environ.get("DO_API_TOKEN", "")
-DO_PUBLIC_IP: str = os.environ.get("DO_PUBLIC_IP", "")
+AZURE_SUBSCRIPTION_ID = os.environ.get("AZURE_SUBSCRIPTION_ID", "")
+AZURE_RESOURCE_GROUP  = os.environ.get("AZURE_RESOURCE_GROUP", "")
+AZURE_VM_NAME         = os.environ.get("AZURE_VM_NAME", "")
+AZURE_ACCESS_TOKEN    = os.environ.get("AZURE_ACCESS_TOKEN", "")
+AZURE_PUBLIC_IP       = os.environ.get("AZURE_PUBLIC_IP", "")
 
 # Cloudflare
 CF_API_TOKEN: str = _get_required("CF_API_TOKEN")
@@ -50,8 +52,8 @@ STATE_FILE_PATH: str = os.getenv("STATE_FILE_PATH", "nebula_state.json")
 
 # VALIDATION: Safe import-time guard against explicitly empty strings
 REQUIRED = [
-    "PRIMARY_HEALTH_URL", "PRIMARY_DB_URL", "SECONDARY_DB_URL", "DO_PUBLIC_IP",
-    "DO_DROPLET_ID", "DO_API_TOKEN",
+    "PRIMARY_HEALTH_URL", "PRIMARY_DB_URL", "SECONDARY_DB_URL", "AZURE_PUBLIC_IP",
+    "AZURE_SUBSCRIPTION_ID", "AZURE_RESOURCE_GROUP", "AZURE_VM_NAME",
     "CF_ZONE_ID", "CF_RECORD_ID", "CF_API_TOKEN", "CF_DOMAIN",
     "AWS_INSTANCE_ID", "AWS_REGION",
     "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"
