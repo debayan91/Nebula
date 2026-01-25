@@ -91,11 +91,24 @@ try:
             env_content += "\n"
         env_content += f"AWS_PUBLIC_IP={public_ip}\n"
 
+    # Auto-update PRIMARY_HEALTH_URL and PRIMARY_DB_URL
+    env_content = re.sub(r"^(PRIMARY_HEALTH_URL=.*?)(\d{1,3}(?:\.\d{1,3}){3})(.*)$", r"\g<1>" + public_ip + r"\g<3>", env_content, flags=re.MULTILINE)
+    env_content = re.sub(r"^(PRIMARY_DB_URL=.*?)(\d{1,3}(?:\.\d{1,3}){3})(.*)$", r"\g<1>" + public_ip + r"\g<3>", env_content, flags=re.MULTILINE)
+
     with open(".env", "w") as f:
         f.write(env_content)
 
     os.environ["AWS_PUBLIC_IP"] = public_ip
-    print("[4/6] Updated .env with new IP")
+    
+    match_health = re.search(r"^PRIMARY_HEALTH_URL=(.*)$", env_content, flags=re.MULTILINE)
+    if match_health:
+        os.environ["PRIMARY_HEALTH_URL"] = match_health.group(1)
+        
+    match_db = re.search(r"^PRIMARY_DB_URL=(.*)$", env_content, flags=re.MULTILINE)
+    if match_db:
+        os.environ["PRIMARY_DB_URL"] = match_db.group(1)
+
+    print("[4/6] Updated .env with new IP, PRIMARY_HEALTH_URL, PRIMARY_DB_URL")
 except Exception as e:
     print(f"Failed to update .env file: {e}")
     sys.exit(1)
