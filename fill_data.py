@@ -1,7 +1,10 @@
 import time
 import requests
+from dotenv import load_dotenv
+import os
 
-AWS_BASE = "http://18.61.227.48:8080"
+load_dotenv()
+aws_base = os.getenv("PRIMARY_HEALTH_URL", "").replace("/health", "").rstrip("/")
 
 fibs = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
 total = len(fibs)
@@ -9,7 +12,7 @@ total = len(fibs)
 for i, val in enumerate(fibs, start=1):
     msg = f"fib_{val}"
     try:
-        resp = requests.post(f"{AWS_BASE}/write", params={"msg": msg}, timeout=5)
+        resp = requests.post(f"{aws_base}/write", params={"msg": msg}, timeout=5)
         data = resp.json()
         event = data.get("event", {})
         event_id = event.get("id", "?")
