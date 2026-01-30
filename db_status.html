@@ -272,9 +272,13 @@
 <script>
   const POLL_MS = 3000;
 
+  const params = new URLSearchParams(window.location.search);
+  const AWS_BASE = params.get('aws') || 'http://18.61.27.155:8080';
+  const AZURE_BASE = params.get('azure') || 'http://4.193.207.72:8080';
+
   const endpoints = {
     aws: {
-      url:        'http://18.61.227.48:8080/reads',
+      url:        AWS_BASE + '/reads',
       dot:        document.getElementById('aws-dot'),
       label:      document.getElementById('aws-status-label'),
       col:        document.getElementById('aws-col'),
@@ -286,7 +290,7 @@
       knownIds:   new Set(),
     },
     az: {
-      url:        'http://4.193.207.72:8080/reads',
+      url:        AZURE_BASE + '/reads',
       dot:        document.getElementById('az-dot'),
       label:      document.getElementById('az-status-label'),
       col:        document.getElementById('az-col'),
