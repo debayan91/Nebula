@@ -368,20 +368,6 @@
     ep.rowCount.textContent = `${events.length} row${events.length !== 1 ? 's' : ''}`;
   }
 
-  async function poll(ep) {
-    try {
-      const resp = await fetch(ep.url, { signal: AbortSignal.timeout(4000) });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-
-      setOnline(ep);
-      ep.lastUpdate = Date.now();
-      renderRows(ep, data.events || []);
-    } catch (err) {
-      setOffline(ep);
-    }
-  }
-
   function updateFooters() {
     Object.values(endpoints).forEach(ep => {
       ep.footer.textContent = ep.lastUpdate
@@ -390,13 +376,39 @@
     });
   }
 
-  // Initial polls
-  Object.values(endpoints).forEach(ep => poll(ep));
+  const DB_STATUS_URL = 'http://localhost:9000/db-status';
+  let lastUpdate = null;
 
-  // Recurring polls
-  setInterval(() => {
-    Object.values(endpoints).forEach(ep => poll(ep));
-  }, POLL_MS);
+  async function poll() {
+    try {
+      const resp = await fetch(DB_STATUS_URL, { signal: AbortSignal.timeout(4000) });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+
+      lastUpdate = Date.now();
+
+      const prim = data.primary   || {};
+      const sec  = data.secondary || {};
+
+      if (prim.online) { setOnline(endpoints.aws); renderRows(endpoints.aws, prim.events || []); }
+      else             { setOffline(endpoints.aws); }
+
+      if (sec.online)  { setOnline(endpoints.az);  renderRows(endpoints.az,  sec.events  || []); }
+      else             { setOffline(endpoints.az);  }
+
+      endpoints.aws.lastUpdate = lastUpdate;
+      endpoints.az.lastUpdate  = lastUpdate;
+    } catch (err) {
+      setOffline(endpoints.aws);
+      setOffline(endpoints.az);
+    }
+  }
+
+  // Initial poll
+  poll();
+
+  // Recurring poll
+  setInterval(poll, POLL_MS);
 
   // Footer ticker
   setInterval(updateFooters, 1000);
