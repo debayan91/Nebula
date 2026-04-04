@@ -34,19 +34,20 @@ class Processor:
             return {"action": "none"}
 
         # Step 2 — Update RTT window
-        check_duration_ms = sensor_output.get("check_duration_ms")
-        if check_duration_ms is not None:
-            rtt_seconds = check_duration_ms / 1000.0
-            self._rtt_window.append(rtt_seconds)
-            
-            old_timeout = self._adaptive_timeout
-            new_timeout = self._compute_adaptive_timeout()
-            
-            # Log the adaptive timeout change whenever it shifts by more than 10%
-            if abs(new_timeout - old_timeout) / old_timeout > 0.1:
-                log.info("ORIENT", "Adaptive timeout shifted significantly",
-                         old_timeout=old_timeout,
-                         new_timeout=new_timeout)
+        if sensor_output.get("status") != "down":
+            check_duration_ms = sensor_output.get("check_duration_ms")
+            if check_duration_ms is not None:
+                rtt_seconds = check_duration_ms / 1000.0
+                self._rtt_window.append(rtt_seconds)
+                
+                old_timeout = self._adaptive_timeout
+                new_timeout = self._compute_adaptive_timeout()
+                
+                # Log the adaptive timeout change whenever it shifts by more than 10%
+                if abs(new_timeout - old_timeout) / old_timeout > 0.1:
+                    log.info("ORIENT", "Adaptive timeout shifted significantly",
+                             old_timeout=old_timeout,
+                             new_timeout=new_timeout)
 
         # Step 3 — Failure counting
         if sensor_output.get("status") == "down":
@@ -55,9 +56,13 @@ class Processor:
             log.warn("ORIENT", "Primary health check failed",
                      consecutive_failures=current_failures,
                      adaptive_timeout=self._adaptive_timeout)
-        else:
+        elif sensor_output.get("status") == "healthy":
             state.reset_failures()
             log.info("ORIENT", "Primary healthy, failure counter reset")
+            return {"action": "none"}
+        else:
+            # Degraded case
+            log.info("ORIENT", "Primary degraded, maintaining failure counter")
             return {"action": "none"}
 
         # Step 4 — Threshold check
