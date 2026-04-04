@@ -19,7 +19,12 @@ def send(message: str, bot_token: str, chat_id: str) -> bool:
     try:
         response = requests.post(url, json=payload, timeout=5.0)
         if response.status_code == 200:
-            return True
+            data = response.json()
+            if data.get("ok"):
+                return True
+            else:
+                log.warn("SYSTEM", "Telegram API returned ok=false", response=data)
+                return False
         else:
             log.warn("SYSTEM", "Telegram API returned non-200 status", status_code=response.status_code, text=response.text)
             return False
