@@ -5,7 +5,7 @@ from nebula_spark.logger import log
 from nebula_spark.state import state
 from nebula_spark import config
 from nebula_spark import sensor
-from nebula_spark.adapters import db, aws, cloudflare, telegram, secondary
+from nebula_spark.adapters import db, aws, cloudflare, telegram
 
 def _build_secondary_health_url(primary_url: str, secondary_ip: str) -> str:
     """
