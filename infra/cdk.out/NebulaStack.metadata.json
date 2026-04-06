@@ -1,0 +1,92 @@
+{
+  "/NebulaStack/AWS_PUBLIC_IP": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "AWSPUBLICIP"
+    }
+  ],
+  "/NebulaStack/AWS_INSTANCE_ID": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "AWSINSTANCEID"
+    }
+  ],
+  "/NebulaStack/AWS_REGION": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "AWSREGION"
+    }
+  ],
+  "/NebulaStack/PRIMARY_DB_URL": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "PRIMARYDBURL"
+    }
+  ],
+  "/NebulaStack/SSH_COMMAND": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "SSHCOMMAND"
+    }
+  ],
+  "/NebulaStack/HEALTH_CHECK": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "HEALTHCHECK"
+    }
+  ],
+  "/NebulaStack/KEY_PAIR_SSM_PATH": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "KEYPAIRSSMPATH"
+    }
+  ],
+  "/NebulaStack/BootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "BootstrapVersion"
+    }
+  ],
+  "/NebulaStack/CheckBootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CheckBootstrapVersion"
+    }
+  ],
+  "/NebulaStack/NebulaSG/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "NebulaSGCB6F1AE9"
+    }
+  ],
+  "/NebulaStack/NebulaKeyPair/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "NebulaKeyPair72151A56"
+    }
+  ],
+  "/NebulaStack/NebulaPrimary/InstanceProfile": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "NebulaPrimaryInstanceProfileB13648BC"
+    }
+  ],
+  "/NebulaStack/NebulaPrimary/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "NebulaPrimary80F1481F"
+    }
+  ],
+  "/NebulaStack/CDKMetadata/Default": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CDKMetadata"
+    }
+  ],
+  "/NebulaStack/NebulaPrimary/InstanceRole/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "NebulaPrimaryInstanceRoleFC6957A7"
+    }
+  ]
+}

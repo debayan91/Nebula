@@ -1,0 +1,21 @@
+{
+  "version": "53.0.0",
+  "files": {
+    "cc7e18054b7a46495301228c964085c5e55811a9558c0c7c0d4f9308cd294f43": {
+      "displayName": "NebulaStack Template",
+      "source": {
+        "path": "NebulaStack.template.json",
+        "packaging": "file"
+      },
+      "destinations": {
+        "756118984724-ap-south-2-27e2b1dc": {
+          "bucketName": "cdk-hnb659fds-assets-756118984724-ap-south-2",
+          "objectKey": "cc7e18054b7a46495301228c964085c5e55811a9558c0c7c0d4f9308cd294f43.json",
+          "region": "ap-south-2",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::756118984724:role/cdk-hnb659fds-file-publishing-role-756118984724-ap-south-2"
+        }
+      }
+    }
+  },
+  "dockerImages": {}
+}
