@@ -98,16 +98,6 @@ def execute_failover(sensor_output: dict) -> bool:
         else:
             log.warn("ACT", "AWS isolation failed — split-brain risk elevated")
             
-        try:
-            secondary.stop_instance(
-                config.AZURE_SUBSCRIPTION_ID,
-                config.AZURE_RESOURCE_GROUP,
-                config.AZURE_VM_NAME,
-                config.AZURE_ACCESS_TOKEN
-            )
-        except Exception as e:
-            log.warn("ACT", "Secondary isolation failed", error=str(e))
-            
     except Exception as e:
         log.warn("ACT", "AWS isolation failed — split-brain risk elevated", error=str(e))
 
@@ -129,7 +119,24 @@ def execute_failover(sensor_output: dict) -> bool:
     try:
         state.mark_failover_complete()
         log.info("ACT", "Failover complete. Primary is now Azure.")
-        
+
+        # STEP 7.5 — BUFFER REPLAY (NON-FATAL)
+        if config.NEBULA_REPLAY_URL and config.NEBULA_REPLAY_TOKEN:
+            try:
+                import requests as _requests
+                replay_resp = _requests.post(
+                    config.NEBULA_REPLAY_URL,
+                    headers={"X-Nebula-Token": config.NEBULA_REPLAY_TOKEN},
+                    timeout=30
+                )
+                replay_data = replay_resp.json()
+                replayed_count = replay_data.get("replayed", 0)
+                log.info("ACT", "Buffered writes replayed", count=replayed_count)
+            except Exception as exc:
+                log.warn("ACT", "Buffered write replay failed — manual drain may be needed", error=str(exc))
+        else:
+            log.warn("ACT", "NEBULA_REPLAY_URL or NEBULA_REPLAY_TOKEN not set — skipping buffer replay")
+
         total_duration_seconds = time.monotonic() - start_time
         
         telegram.send(
