@@ -82,7 +82,7 @@ class StateManager:
     def mark_failover_complete(self):
         with self._lock:
             self._state["status"] = "failed_over"
-            self._state["primary_cloud"] = "gcp"
+            self._state["primary_cloud"] = "azure"
             self._state["failover_completed_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
             self._state["failover_in_progress"] = False
             self._save_locked()
