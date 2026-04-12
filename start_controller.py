@@ -27,6 +27,11 @@ webbrowser.open(f"file://{dashboard_path}")
 print("Starting main controller loop...")
 try:
     runpy.run_module("nebula_spark.main", run_name="__main__")
-finally:
+except KeyboardInterrupt:
     print("Shutting down API server...")
     api_process.terminate()
+    sys.exit(0)
+
+print("Controller loop ended. API server still running at localhost:9000")
+print("Press Ctrl+C to shut down.")
+api_process.join()
