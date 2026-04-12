@@ -270,7 +270,7 @@
 </div>
 
 <script>
-  const POLL_MS = 3000;
+  const POLL_MS = 5000;
 
   const params = new URLSearchParams(window.location.search);
   const AWS_BASE = params.get('aws') || 'http://18.61.27.155:8080';
@@ -381,7 +381,7 @@
 
   async function poll() {
     try {
-      const resp = await fetch(DB_STATUS_URL, { signal: AbortSignal.timeout(4000) });
+      const resp = await fetch(DB_STATUS_URL, { signal: AbortSignal.timeout(6000) });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
 
