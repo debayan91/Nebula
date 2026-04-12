@@ -161,7 +161,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_cors_headers()
             self.send_header('Content-Type', 'application/json')
             self.end_headers()
-            self.wfile.write(json.dumps(resp).encode('utf-8'))
+            try:
+                self.wfile.write(json.dumps(resp).encode('utf-8'))
+            except BrokenPipeError:
+                pass
         elif parsed.path == "/db-status":
             import psycopg2
 
@@ -189,12 +192,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_cors_headers()
             self.send_header('Content-Type', 'application/json')
             self.end_headers()
-            self.wfile.write(json.dumps(resp).encode('utf-8'))
+            try:
+                self.wfile.write(json.dumps(resp).encode('utf-8'))
+            except BrokenPipeError:
+                pass
         else:
             self.send_response(404)
             self.send_cors_headers()
             self.end_headers()
-            self.wfile.write(b"Not Found")
+            try:
+                self.wfile.write(b"Not Found")
+            except BrokenPipeError:
+                pass
 
     def log_message(self, format, *args):
         pass

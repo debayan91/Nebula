@@ -34,4 +34,4 @@ except KeyboardInterrupt:
 
 print("Controller loop ended. API server still running at localhost:9000")
 print("Press Ctrl+C to shut down.")
-api_process.join()
+api_process.wait()
