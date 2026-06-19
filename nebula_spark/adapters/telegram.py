@@ -1,3 +1,5 @@
+import time
+import datetime
 import requests
 from typing import Optional
 from nebula_spark.logger import log
@@ -32,29 +34,91 @@ def send(message: str, bot_token: str, chat_id: str) -> bool:
         log.warn("SYSTEM", "Failed to send Telegram message", error=str(e))
         return False
 
+def _v2(text: str) -> str:
+    for c in ['_', '[', ']', '(', ')', '~', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!']:
+        text = text.replace(c, f"\\{c}")
+    return text
+
 def failover_started_msg(primary_cloud: str, consecutive_failures: int, rpo_seconds: Optional[float]) -> str:
-    rpo_str = f"{rpo_seconds:.1f}s" if rpo_seconds is not None else "Unknown"
-    return (
-        f"⚠️ *Nebula Alert*\n"
-        f"Primary failure confirmed on *{primary_cloud}*\n"
-        f"Consecutive failures: {consecutive_failures}\n"
-        f"RPO exposure: {rpo_str}\n"
-        f"Initiating failover sequence..."
-    )
+    now = datetime.datetime.now(datetime.timezone.utc)
+    incident_id = f"inc-{int(time.time())}"
+    time_str = now.isoformat()
+    rpo_str = f"{rpo_seconds:.1f}s" if rpo_seconds is not None else "unknown"
+    
+    raw = f"""NEBULA SPARK --- FAILOVER INITIATED
+
+Incident ID: `{incident_id}`
+Time: `{time_str}`
+
+*TRIGGER*
+Primary Cloud: `{primary_cloud}`
+Consecutive Failures: `{consecutive_failures}`
+Detection Method: Sensor threshold breach
+
+*EXPOSURE WINDOW*
+Replication Lag: `{rpo_str}`
+Estimated RPO Exposure: `{rpo_str}`
+Write Buffer: ACTIVE — requests being captured to KV
+
+*STATUS*
+Failover sequence initiated
+Monitoring suspended pending completion"""
+    
+    return _v2(raw)
 
 def failover_complete_msg(duration_seconds: float, new_ip: str, domain: str) -> str:
-    return (
-        f"✅ *Nebula Recovery*\n"
-        f"Failover complete in *{duration_seconds:.0f}s*\n"
-        f"Traffic routed to: {new_ip}\n"
-        f"Domain: {domain}\n"
-        f"System status: *operational*"
-    )
+    now = datetime.datetime.now(datetime.timezone.utc)
+    incident_id = f"inc-{int(time.time())}"
+    time_str = now.isoformat()
+    
+    raw = f"""NEBULA SPARK --- FAILOVER COMPLETE
+
+Incident ID: `{incident_id}`
+Time: `{time_str}`
+
+*OUTCOME*
+Result: SUCCESS
+New Primary: azure
+New Origin IP: `{new_ip}`
+Domain: `{domain}`
+
+*TIMING*
+Total RTO: `{duration_seconds:.1f}s`
+
+*SEQUENCE COMPLETED*
+[1] State lock acquired
+[2] RPO exposure assessed
+[3] PostgreSQL replica promoted
+[4] Cloudflare DNS updated
+[5] AWS instance isolated
+[6] Secondary health verified
+[7] State marked failedover
+[7.5] Buffered writes replayed
+
+*SYSTEM STATUS*
+Write buffer: FLUSHED
+Replication: RECONFIGURING
+Next action: Monitor Azure primary"""
+    
+    return _v2(raw)
 
 def rpo_warning_msg(lag_seconds: float, threshold: float) -> str:
-    return (
-        f"⚠️ *RPO Warning*\n"
-        f"Replication lag: *{lag_seconds:.1f}s*\n"
-        f"Threshold: {threshold:.0f}s\n"
-        f"Proceeding with failover — data loss possible"
-    )
+    now = datetime.datetime.now(datetime.timezone.utc)
+    time_str = now.isoformat()
+    margin = lag_seconds - threshold
+    
+    raw = f"""NEBULA SPARK --- RPO BREACH WARNING
+
+Time: `{time_str}`
+
+*REPLICATION LAG*
+Current Lag: `{lag_seconds:.1f}s`
+Configured Threshold: `{threshold:.1f}s`
+Breach Margin: `+{margin:.1f}s`
+
+*RISK ASSESSMENT*
+Data at risk: ~{lag_seconds:.0f} seconds of uncommitted writes
+Failover proceeding — RPO SLA will be violated
+Recommendation: Investigate replication pipeline post-recovery"""
+
+    return _v2(raw)

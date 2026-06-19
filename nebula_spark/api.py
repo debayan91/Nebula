@@ -167,10 +167,11 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         elif parsed.path == "/db-status":
             import psycopg2
+            from concurrent.futures import ThreadPoolExecutor
 
             def query_db(db_url, cloud_label):
                 try:
-                    conn = psycopg2.connect(db_url, connect_timeout=5)
+                    conn = psycopg2.connect(db_url, connect_timeout=3)
                     cur = conn.cursor()
                     cur.execute("SELECT id, message, created_at FROM events ORDER BY id DESC LIMIT 20")
                     rows = cur.fetchall()
@@ -184,10 +185,13 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     return {"online": False, "events": [], "count": 0, "cloud": cloud_label}
 
-            resp = {
-                "primary":   query_db(config.PRIMARY_DB_URL,   "aws"),
-                "secondary": query_db(config.SECONDARY_DB_URL, "azure"),
-            }
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                primary_future = executor.submit(query_db, config.PRIMARY_DB_URL, "aws")
+                secondary_future = executor.submit(query_db, config.SECONDARY_DB_URL, "azure")
+                resp = {
+                    "primary": primary_future.result(),
+                    "secondary": secondary_future.result(),
+                }
             self.send_response(200)
             self.send_cors_headers()
             self.send_header('Content-Type', 'application/json')

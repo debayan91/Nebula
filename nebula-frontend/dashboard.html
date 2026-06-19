@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nebula Spark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #ffffff;
+  --surface: #f9f9f9;
+  --surface-2: #f3f3f3;
+  --border: #e8e8e8;
+  --border-strong: #cccccc;
+  --text: #0a0a0a;
+  --text-muted: #555555;
+  --text-faint: #999999;
+  --ok: #16a34a;
+  --warn: #d97706;
+  --err: #dc2626;
+  --font: 'Inter', -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --r: 6px;
+  --ease: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-font-smoothing: antialiased; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 13px; min-height: 100vh; }
+
+/* ── Topbar ── */
+.topbar {
+  height: 48px; display: flex; align-items: center; gap: 14px;
+  padding: 0 24px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--bg); z-index: 100;
+}
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; letter-spacing: -0.2px; }
+.sep { width: 1px; height: 18px; background: var(--border); }
+.status-pill {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 500; letter-spacing: 0.04em;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); flex-shrink: 0; transition: background var(--ease); }
+.dot.ok  { background: var(--ok); }
+.dot.warn { background: var(--warn); animation: blink-warn 1.8s infinite; }
+.dot.err  { background: var(--err); animation: blink-err 0.8s infinite; }
+@keyframes blink-warn { 0%,100%{opacity:1} 50%{opacity:.35} }
+@keyframes blink-err  { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+.cloud-tag {
+  font-family: var(--mono); font-size: 10.5px; color: var(--text-muted);
+  background: var(--surface-2); border: 1px solid var(--border);
+  padding: 2px 8px; border-radius: 4px; letter-spacing: 0.02em;
+}
+.cloud-tag b { color: var(--text); }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+.live { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-faint); font-family: var(--mono); }
+.live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); animation: blink-ok 2s infinite; }
+@keyframes blink-ok { 0%,100%{opacity:1} 50%{opacity:.2} }
+.clock { font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); min-width: 148px; text-align: right; }
+
+/* ── Layout ── */
+.main { padding: 20px 24px; max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.grid-main { display: grid; grid-template-columns: 1fr 320px; gap: 18px; }
+.left-col { display: flex; flex-direction: column; gap: 18px; }
+.right-col { display: flex; flex-direction: column; gap: 14px; }
+.grid-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+/* ── Demo banner ── */
+.demo-banner {
+  display: none; align-items: center; gap: 8px; padding: 9px 14px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r);
+  font-size: 11.5px; color: var(--text-muted);
+}
+.demo-banner.show { display: flex; }
+.demo-banner code { font-family: var(--mono); font-size: 11px; background: var(--surface); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border); }
+
+/* ── KPI Strip ── */
+.kpi-strip {
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  background: var(--border); gap: 1px; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden;
+}
+.kpi { background: var(--bg); padding: 14px 18px; display: flex; flex-direction: column; gap: 5px; transition: background var(--ease); }
+.kpi:hover { background: var(--surface); }
+.kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-faint); font-weight: 500; }
+.kpi-val { font-family: var(--mono); font-size: 20px; font-weight: 500; color: var(--text); line-height: 1; }
+.kpi-val.ok   { color: var(--ok); }
+.kpi-val.warn { color: var(--warn); }
+.kpi-val.err  { color: var(--err); }
+.kpi-sub { font-size: 10.5px; color: var(--text-faint); font-family: var(--mono); }
+@keyframes flash-val { 0%{color:var(--text)} 40%{color:var(--ok)} 100%{color:var(--text)} }
+.flash { animation: flash-val 500ms ease; }
+
+/* ── Failover progress ── */
+.failover-bar {
+  display: none; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden;
+  background: var(--surface);
+}
+.failover-bar.show { display: block; }
+.failover-bar-header { padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+.failover-bar-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--err); }
+.failover-steps { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0; }
+.fstep { padding: 10px 14px; font-size: 10.5px; font-family: var(--mono); color: var(--text-faint); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.fstep:last-child { border-right: none; }
+.fstep.done  { color: var(--ok); background: #f0fdf4; }
+.fstep.active { color: var(--warn); background: #fffbeb; }
+.fstep-num { font-size: 9px; letter-spacing: 0.05em; }
+.fstep-name { font-size: 10px; line-height: 1.3; }
+
+/* ── Card ── */
+.card { border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; background: var(--bg); }
+.card-head { padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.card-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
+.card-meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); }
+.card-body { padding: 18px; }
+.chart-wrap { position: relative; height: 140px; }
+
+/* ── Node Cards ── */
+.node { border: 1px solid var(--border); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 11px; background: var(--bg); transition: border-color var(--ease); }
+.node.primary  { border-color: var(--text); }
+.node.down     { border-color: var(--err); }
+.node-head { display: flex; align-items: center; justify-content: space-between; }
+.node-name { font-size: 12px; font-weight: 600; }
+.node-badge {
+  font-size: 9.5px; font-family: var(--mono); font-weight: 500;
+  padding: 2px 7px; border-radius: 3px; border: 1px solid var(--border);
+  color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.05em;
+  transition: all var(--ease);
+}
+.node-badge.primary  { border-color: var(--text); color: var(--text); }
+.node-badge.isolated { border-color: var(--err); color: var(--err); }
+.node-ip { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+.node-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ns { display: flex; flex-direction: column; gap: 2px; }
+.ns-label { font-size: 9.5px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; }
+.ns-val { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--text); }
+.ns-val.ok   { color: var(--ok); }
+.ns-val.err  { color: var(--err); }
+.ns-val.warn { color: var(--warn); }
+
+/* ── Buffer Card ── */
+.buf-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.buf-count { font-family: var(--mono); font-size: 22px; font-weight: 500; line-height: 1; }
+.buf-count.active { color: var(--warn); }
+.buf-track { height: 3px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.buf-fill { height: 100%; background: var(--text); width: 0%; transition: width 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+.buf-fill.active { background: var(--warn); }
+.buf-status { font-family: var(--mono); font-size: 10px; color: var(--text-faint); margin-top: 6px; }
+
+/* ── Failover history ── */
+.hist-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.hist-row:last-child { border-bottom: none; }
+.hist-label { font-size: 11.5px; color: var(--text-muted); }
+.hist-val { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+
+/* ── Log Feed ── */
+.log-feed {
+  font-family: var(--mono); font-size: 11px; line-height: 1.8;
+  height: 200px; overflow-y: auto; padding: 14px 18px;
+  background: var(--surface);
+}
+.log-feed::-webkit-scrollbar { width: 3px; }
+.log-feed::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+.log-line { display: flex; gap: 10px; opacity: 0; transform: translateY(3px); animation: log-in 180ms ease forwards; }
+@keyframes log-in { to { opacity: 1; transform: none; } }
+.lt { color: var(--text-faint); flex-shrink: 0; }
+.lp { flex-shrink: 0; width: 56px; font-weight: 500; }
+.lp.OBSERVE { color: #999; }
+.lp.ORIENT  { color: var(--text-muted); }
+.lp.DECIDE  { color: var(--warn); }
+.lp.ACT     { color: var(--err); }
+.lp.SYSTEM  { color: #bbb; }
+.lp.WARN    { color: var(--warn); }
+.lm { color: var(--text-muted); word-break: break-all; }
+
+/* ── RTT Stats ── */
+.rtt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.rtt-cell { background: var(--bg); padding: 11px 14px; }
+.rtt-label { font-size: 9.5px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.07em; }
+.rtt-val { font-family: var(--mono); font-size: 14px; font-weight: 500; margin-top: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="logo">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <circle cx="9" cy="9" r="8" stroke="currentColor" stroke-width="1.4"/>
+      <circle cx="9" cy="9" r="2.5" fill="currentColor"/>
+      <line x1="9" y1="1" x2="9" y2="4.5" stroke="currentColor" stroke-width="1.4"/>
+      <line x1="9" y1="13.5" x2="9" y2="17" stroke="currentColor" stroke-width="1.4"/>
+      <line x1="1" y1="9" x2="4.5" y2="9" stroke="currentColor" stroke-width="1.4"/>
+      <line x1="13.5" y1="9" x2="17" y2="9" stroke="currentColor" stroke-width="1.4"/>
+      <line x1="3.05" y1="3.05" x2="5.4" y2="5.4" stroke="currentColor" stroke-width="1.2"/>
+      <line x1="12.6" y1="12.6" x2="14.95" y2="14.95" stroke="currentColor" stroke-width="1.2"/>
+    </svg>
+    NEBULA SPARK
+  </div>
+  <div class="sep"></div>
+  <div class="status-pill"><div class="dot" id="sdot"></div><span id="stxt">CONNECTING</span></div>
+  <div class="cloud-tag">PRIMARY &rarr; <b id="primary-val">—</b></div>
+  <div class="topbar-right">
+    <div class="live"><div class="live-dot"></div> LIVE</div>
+    <div class="clock" id="clock">—</div>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- Demo banner -->
+  <div class="demo-banner" id="demo-banner">
+    API not connected — run <code>python -m nebulaspark.api</code> in your project root. Showing demo data.
+  </div>
+
+  <!-- KPI Strip -->
+  <div class="kpi-strip">
+    <div class="kpi">
+      <div class="kpi-label">Replication Lag</div>
+      <div class="kpi-val" id="k-lag">—</div>
+      <div class="kpi-sub">seconds</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Consecutive Failures</div>
+      <div class="kpi-val" id="k-fail">—</div>
+      <div class="kpi-sub" id="k-fail-sub">threshold: 3</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Write Buffer</div>
+      <div class="kpi-val" id="k-buf">—</div>
+      <div class="kpi-sub">pending writes</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Adaptive Timeout</div>
+      <div class="kpi-val" id="k-timeout">—</div>
+      <div class="kpi-sub">Dynatune (s)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Check Interval</div>
+      <div class="kpi-val" id="k-interval">—</div>
+      <div class="kpi-sub">seconds</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">System State</div>
+      <div class="kpi-val" id="k-state" style="font-size:13px;padding-top:2px;">—</div>
+      <div class="kpi-sub" id="k-state-sub">—</div>
+    </div>
+  </div>
+
+  <!-- Failover progress bar (only shows during failover) -->
+  <div class="failover-bar" id="failover-bar">
+    <div class="failover-bar-header">
+      <span class="failover-bar-title">FAILOVER IN PROGRESS</span>
+      <span class="card-meta" id="fo-elapsed">—</span>
+    </div>
+    <div class="failover-steps">
+      <div class="fstep" id="fs1"><div class="fstep-num">01</div><div class="fstep-name">State Lock</div></div>
+      <div class="fstep" id="fs2"><div class="fstep-num">02</div><div class="fstep-name">RPO Check</div></div>
+      <div class="fstep" id="fs3"><div class="fstep-num">03</div><div class="fstep-name">DB Promote</div></div>
+      <div class="fstep" id="fs4"><div class="fstep-num">04</div><div class="fstep-name">DNS Flip</div></div>
+      <div class="fstep" id="fs5"><div class="fstep-num">05</div><div class="fstep-name">Isolate AWS</div></div>
+      <div class="fstep" id="fs6"><div class="fstep-num">06</div><div class="fstep-name">Verify Azure</div></div>
+      <div class="fstep" id="fs7"><div class="fstep-num">07</div><div class="fstep-name">Mark Done</div></div>
+      <div class="fstep" id="fs8"><div class="fstep-num">7.5</div><div class="fstep-name">Replay Buffer</div></div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid-main">
+
+    <!-- Left col -->
+    <div class="left-col">
+
+      <!-- Charts -->
+      <div class="grid-charts">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Replication Lag</span>
+            <span class="card-meta" id="lag-meta">last 60 checks</span>
+          </div>
+          <div class="card-body" style="padding-bottom:14px;">
+            <div class="chart-wrap"><canvas id="chart-lag"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Check Duration</span>
+            <span class="card-meta">ms per cycle</span>
+          </div>
+          <div class="card-body" style="padding-bottom:14px;">
+            <div class="chart-wrap"><canvas id="chart-dur"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RTT Stats -->
+      <div class="rtt-grid">
+        <div class="rtt-cell">
+          <div class="rtt-label">Mean RTT</div>
+          <div class="rtt-val" id="rtt-mean">—</div>
+        </div>
+        <div class="rtt-cell">
+          <div class="rtt-label">Std Dev RTT</div>
+          <div class="rtt-val" id="rtt-std">—</div>
+        </div>
+        <div class="rtt-cell">
+          <div class="rtt-label">RTT Window</div>
+          <div class="rtt-val" id="rtt-win">—</div>
+        </div>
+      </div>
+
+      <!-- OODA Log -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">OODA Log Feed</span>
+          <span class="card-meta" id="log-count">0 events</span>
+        </div>
+        <div class="log-feed" id="log-feed"></div>
+      </div>
+
+    </div>
+
+    <!-- Right col -->
+    <div class="right-col">
+
+      <!-- AWS Node -->
+      <div class="node" id="aws-node">
+        <div class="node-head">
+          <span class="node-name">AWS EC2</span>
+          <span class="node-badge" id="aws-badge">REPLICA</span>
+        </div>
+        <div class="node-ip">16.112.189.64 &middot; ap-south-2</div>
+        <div class="node-grid">
+          <div class="ns"><span class="ns-label">API</span><span class="ns-val" id="aws-api">—</span></div>
+          <div class="ns"><span class="ns-label">Database</span><span class="ns-val" id="aws-db">—</span></div>
+          <div class="ns"><span class="ns-label">In Recovery</span><span class="ns-val" id="aws-rec">—</span></div>
+          <div class="ns"><span class="ns-label">Check RTT</span><span class="ns-val" id="aws-rtt">—</span></div>
+        </div>
+      </div>
+
+      <!-- Azure Node -->
+      <div class="node" id="az-node">
+        <div class="node-head">
+          <span class="node-name">Azure VM</span>
+          <span class="node-badge" id="az-badge">REPLICA</span>
+        </div>
+        <div class="node-ip">4.193.207.72 &middot; centralindia</div>
+        <div class="node-grid">
+          <div class="ns"><span class="ns-label">API</span><span class="ns-val" id="az-api">—</span></div>
+          <div class="ns"><span class="ns-label">Database</span><span class="ns-val" id="az-db">—</span></div>
+          <div class="ns"><span class="ns-label">Lag</span><span class="ns-val" id="az-lag">—</span></div>
+          <div class="ns"><span class="ns-label">Writable</span><span class="ns-val" id="az-writable">—</span></div>
+        </div>
+      </div>
+
+      <!-- Write Buffer -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Write Buffer</span>
+          <span class="card-meta" id="buf-origin">origin: —</span>
+        </div>
+        <div class="card-body" style="padding:14px 18px;">
+          <div class="buf-row">
+            <span class="kpi-label" style="font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-faint);">PENDING WRITES</span>
+            <span class="buf-count" id="buf-count">—</span>
+          </div>
+          <div class="buf-track"><div class="buf-fill" id="buf-fill"></div></div>
+          <div class="buf-status" id="buf-status">IDLE</div>
+        </div>
+      </div>
+
+      <!-- Failover History -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Last Failover</span>
+          <span class="card-meta" id="hist-ts">never</span>
+        </div>
+        <div class="card-body" style="padding:0 18px;">
+          <div class="hist-row"><span class="hist-label">RTO</span><span class="hist-val" id="h-rto">—</span></div>
+          <div class="hist-row"><span class="hist-label">RPO Exposure</span><span class="hist-val" id="h-rpo">—</span></div>
+          <div class="hist-row"><span class="hist-label">Writes Recovered</span><span class="hist-val" id="h-writes">—</span></div>
+          <div class="hist-row"><span class="hist-label">Route</span><span class="hist-val" id="h-route">—</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<script>
+const API = 'http://localhost:9000';
+const POLL_MS = 5000;
+const MAX_PTS = 60;
+
+let lagHist = [], durHist = [], lblHist = [];
+let logLines = [], logCount = 0, logSeq = 0;
+let isDemo = false, demoTick = 0;
+let failoverStart = null;
+
+// ── Clock ──────────────────────────────────────
+setInterval(() => {
+  document.getElementById('clock').textContent =
+    new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+}, 1000);
+document.getElementById('clock').textContent =
+  new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+
+// ── Charts ─────────────────────────────────────
+const baseOpts = (yFmt, sugMax) => ({
+  responsive: true, maintainAspectRatio: false,
+  animation: { duration: 350, easing: 'easeOutQuart' },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: '#111', titleColor: '#888', bodyColor: '#fff',
+      padding: 7, cornerRadius: 4,
+      titleFont: { family: 'JetBrains Mono', size: 10 },
+      bodyFont:  { family: 'JetBrains Mono', size: 11 },
+    }
+  },
+  scales: {
+    x: { display: false },
+    y: {
+      grid: { color: '#f0f0f0', drawBorder: false },
+      border: { display: false },
+      ticks: { font: { family: 'JetBrains Mono', size: 10 }, color: '#aaa', maxTicksLimit: 4, callback: yFmt },
+      suggestedMax: sugMax, min: 0,
+    }
+  }
+});
+
+const cLag = new Chart(document.getElementById('chart-lag'), {
+  type: 'line',
+  data: { labels: [], datasets: [{ data: [], borderColor: '#0a0a0a', borderWidth: 1.5,
+    fill: true, backgroundColor: 'rgba(10,10,10,0.04)', tension: 0.4,
+    pointRadius: 0, pointHoverRadius: 4, pointHoverBackgroundColor: '#0a0a0a' }] },
+  options: baseOpts(v => v.toFixed(1)+'s', 2)
+});
+
+const cDur = new Chart(document.getElementById('chart-dur'), {
+  type: 'bar',
+  data: { labels: [], datasets: [{ data: [], backgroundColor: '#e8e8e8',
+    hoverBackgroundColor: '#0a0a0a', borderRadius: 2, borderSkipped: false }] },
+  options: baseOpts(v => v+'ms', 300)
+});
+
+function pushChart(lag, dur, lbl) {
+  lagHist.push(lag); durHist.push(dur); lblHist.push(lbl);
+  if (lagHist.length > MAX_PTS) { lagHist.shift(); durHist.shift(); lblHist.shift(); }
+  cLag.data.labels = lblHist; cLag.data.datasets[0].data = lagHist; cLag.update();
+  cDur.data.labels = lblHist; cDur.data.datasets[0].data = durHist; cDur.update();
+}
+
+// ── Helpers ────────────────────────────────────
+function kv(id, v, cls='') {
+  const el = document.getElementById(id); if (!el) return;
+  if (el.textContent !== String(v)) {
+    el.textContent = v; el.className = 'kpi-val ' + cls;
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 500);
+  }
+}
+function sv(id, v, cls='') {
+  const el = document.getElementById(id); if (!el) return;
+  el.textContent = v; el.className = 'ns-val ' + cls;
+}
+function txt(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+function bool(v) { return v === true ? ['OK','ok'] : v === false ? ['FAIL','err'] : ['—','']; }
+
+function setStatus(st) {
+  const dot = document.getElementById('sdot'), tx = document.getElementById('stxt');
+  dot.className = 'dot';
+  if (st === 'healthy')    { dot.classList.add('ok');   tx.textContent = 'HEALTHY'; }
+  else if (st === 'failingover') { dot.classList.add('err'); tx.textContent = 'FAILOVER IN PROGRESS'; }
+  else if (st === 'failedover')  { dot.classList.add('warn'); tx.textContent = 'FAILEDOVER'; }
+  else { tx.textContent = 'CONNECTING'; }
+}
+
+function addLog(time, phase, msg) {
+  const feed = document.getElementById('log-feed');
+  const d = document.createElement('div'); d.className = 'log-line';
+  d.innerHTML = `<span class="lt">${time}</span><span class="lp ${phase}">${phase}</span><span class="lm">${msg}</span>`;
+  feed.appendChild(d); logLines.push(d);
+  if (logLines.length > 120) logLines.shift().remove();
+  logCount++; txt('log-count', logCount + ' events');
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function updateFailoverBar(state) {
+  const bar = document.getElementById('failover-bar');
+  if (state.status === 'failingover') {
+    bar.classList.add('show');
+    if (!failoverStart) failoverStart = Date.now();
+    txt('fo-elapsed', ((Date.now() - failoverStart)/1000).toFixed(1) + 's elapsed');
+  } else if (state.status === 'failedover') {
+    bar.classList.add('show');
+    [1,2,3,4,5,6,7,8].forEach(i => {
+      const el = document.getElementById('fs'+i);
+      if (el) el.className = 'fstep done';
+    });
+  } else {
+    bar.classList.remove('show');
+    failoverStart = null;
+    [1,2,3,4,5,6,7,8].forEach(i => {
+      const el = document.getElementById('fs'+i);
+      if (el) el.className = 'fstep';
+    });
+  }
+}
+
+// ── Render ─────────────────────────────────────
+function render(data) {
+  const s = data.state || {}, chk = data.last_check || {}, sec = data.secondary_check || {};
+  const buf = data.buffer || {}, rtt = data.rtt_stats || {};
+  const isPrimAWS = (s.primarycloud || 'aws') === 'aws';
+
+  setStatus(s.status);
+  txt('primary-val', (s.primarycloud || '—').toUpperCase());
+  updateFailoverBar(s);
+
+  // KPIs
+  const lag = chk.replicationlagseconds;
+  kv('k-lag',  lag != null ? lag.toFixed(2) : '—', lag > 30 ? 'err' : lag > 5 ? 'warn' : '');
+  const cf = s.consecutivefailures || 0;
+  kv('k-fail', cf, cf >= 3 ? 'err' : cf > 0 ? 'warn' : '');
+  kv('k-buf',  buf.buffered_writes ?? '—', (buf.buffered_writes||0) > 0 ? 'warn' : '');
+  kv('k-timeout', data.adaptive_timeout != null ? data.adaptive_timeout.toFixed(1) : '—');
+  kv('k-interval', data.check_interval ?? '—');
+  const stEl = document.getElementById('k-state');
+  if (stEl) { stEl.textContent = (s.status || '—').toUpperCase(); stEl.className = 'kpi-val' + (s.status === 'healthy' ? ' ok' : s.status === 'failingover' ? ' err' : s.status === 'failedover' ? ' warn' : ''); }
+  txt('k-state-sub', s.primarycloud ? 'primary: ' + s.primarycloud : '—');
+
+  // AWS node
+  document.getElementById('aws-node').className = 'node' + (isPrimAWS ? ' primary' : '');
+  const awsBadge = document.getElementById('aws-badge');
+  awsBadge.textContent = isPrimAWS ? 'PRIMARY' : 'ISOLATED';
+  awsBadge.className = 'node-badge' + (isPrimAWS ? ' primary' : ' isolated');
+  const [av, ac] = bool(chk.checks?.api);
+  const [dv, dc] = bool(chk.checks?.db);
+  sv('aws-api', av, ac); sv('aws-db', dv, dc);
+  sv('aws-rec', chk.inrecovery === false ? 'NO' : chk.inrecovery === true ? 'YES' : '—');
+  sv('aws-rtt', chk.checkdurationms != null ? chk.checkdurationms.toFixed(0)+'ms' : '—');
+
+  // Azure node
+  document.getElementById('az-node').className = 'node' + (!isPrimAWS ? ' primary' : '');
+  const azBadge = document.getElementById('az-badge');
+  azBadge.textContent = !isPrimAWS ? 'PRIMARY' : 'REPLICA';
+  azBadge.className = 'node-badge' + (!isPrimAWS ? ' primary' : '');
+  const [sav, sac] = bool(sec.checks?.api);
+  const [sdv, sdc] = bool(sec.checks?.db);
+  sv('az-api', sav, sac); sv('az-db', sdv, sdc);
+  const sl = sec.replicationlagseconds;
+  sv('az-lag', sl != null ? sl.toFixed(2)+'s' : '—', sl > 5 ? 'warn' : '');
+  sv('az-writable', sec.writable === true ? 'YES' : sec.writable === false ? 'NO' : '—', sec.writable === true ? 'ok' : '');
+
+  // Buffer
+  const bc = buf.buffered_writes || 0;
+  const bcEl = document.getElementById('buf-count');
+  if (bcEl) { bcEl.textContent = bc; bcEl.className = 'buf-count' + (bc > 0 ? ' active' : ''); }
+  const fill = document.getElementById('buf-fill');
+  if (fill) { fill.style.width = Math.min(bc/20*100,100)+'%'; fill.className = 'buf-fill' + (bc>0?' active':''); }
+  txt('buf-status', bc > 0 ? `BUFFERING — ${bc} WRITE(S) PENDING REPLAY` : 'IDLE — NO PENDING WRITES');
+  if (buf.current_origin) txt('buf-origin', 'origin: ' + buf.current_origin.replace('http://','').replace(':8080',''));
+
+  // RTT
+  txt('rtt-mean', rtt.meanrttms != null ? rtt.meanrttms.toFixed(1)+'ms' : '—');
+  txt('rtt-std',  rtt.stdrttms  != null ? rtt.stdrttms.toFixed(1)+'ms'  : '—');
+  txt('rtt-win',  rtt.windowsize != null ? rtt.windowsize+' samples' : '—');
+
+  // Failover history
+  if (s.failovercompletedat) txt('hist-ts', s.failovercompletedat.slice(0,16).replace('T',' '));
+  if (data.last_rto)           txt('h-rto', data.last_rto.toFixed(1)+'s');
+  if (data.last_rpo != null)   txt('h-rpo', data.last_rpo.toFixed(2)+'s');
+  if (data.writes_recovered != null) txt('h-writes', data.writes_recovered);
+  txt('h-route', s.primarycloud === 'azure' ? 'AWS → Azure' : '—');
+
+  // Chart
+  if (chk.timestamp && lag != null) {
+    const t = chk.timestamp.slice(11,19);
+    pushChart(lag, chk.totaldurationms ?? 0, t);
+  }
+
+  // Logs
+  (data.new_logs || []).forEach(l => {
+    const t = (l.timestamp || '').slice(11,19);
+    addLog(t, l.phase || 'SYSTEM', l.message || '');
+  });
+}
+
+// ── Demo ───────────────────────────────────────
+function demo() {
+  demoTick++;
+  const lag = Math.max(0.1, 0.5 + Math.sin(demoTick*0.25)*0.3 + Math.random()*0.15);
+  const dur = 85 + Math.random()*35;
+  const now = new Date().toISOString();
+  return {
+    state: { status:'healthy', primarycloud:'aws', consecutivefailures:0, failovercompletedat:null },
+    last_check: { status:'healthy', checks:{api:true,db:true}, replicationlagseconds:lag,
+      inrecovery:false, checkdurationms:dur*0.55, totaldurationms:dur, timestamp:now },
+    secondary_check: { checks:{api:true,db:true}, replicationlagseconds:lag, writable:false },
+    buffer: { buffered_writes:0, current_origin:'16.112.189.64' },
+    rtt_stats: { meanrttms: dur*0.5, stdrttms: 8+Math.random()*4, windowsize: Math.min(demoTick,10) },
+    adaptive_timeout: 4.0, check_interval: 5,
+    new_logs: [{ timestamp:now, phase:'OBSERVE', message:`Health check complete — status=healthy api=true db=true lag=${lag.toFixed(2)}s dur=${dur.toFixed(0)}ms` }]
+  };
+}
+
+// ── Poll ───────────────────────────────────────
+async function poll() {
+  try {
+    const r = await fetch(`${API}/api/state?since=${logSeq}`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    if (d.log_seq) logSeq = d.log_seq;
+    if (isDemo) { isDemo = false; document.getElementById('demo-banner').classList.remove('show'); }
+    render(d);
+  } catch {
+    if (!isDemo) {
+      isDemo = true;
+      document.getElementById('demo-banner').classList.add('show');
+      addLog(new Date().toISOString().slice(11,19), 'SYSTEM', 'API unreachable — demo mode active');
+    }
+    render(demo());
+  }
+}
+
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>

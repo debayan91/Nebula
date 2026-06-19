@@ -50,6 +50,9 @@ WIREGUARD_PRIMARY_IP: str = os.getenv("WIREGUARD_PRIMARY_IP", "10.0.0.1")
 WIREGUARD_SECONDARY_IP: str = os.getenv("WIREGUARD_SECONDARY_IP", "10.0.0.2")
 STATE_FILE_PATH: str = os.getenv("STATE_FILE_PATH", "nebula_state.json")
 
+NEBULA_REPLAY_URL   = os.environ.get("NEBULA_REPLAY_URL")
+NEBULA_REPLAY_TOKEN = os.environ.get("NEBULA_REPLAY_TOKEN")
+
 # VALIDATION: Safe import-time guard against explicitly empty strings
 REQUIRED = [
     "PRIMARY_HEALTH_URL", "PRIMARY_DB_URL", "SECONDARY_DB_URL", "AZURE_PUBLIC_IP",

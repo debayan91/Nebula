@@ -1,0 +1,20 @@
+name            = "nebula-spark-buffer"
+main            = "worker.js"
+compatibility_date = "2024-01-01"
+
+[[kv_namespaces]]
+binding = "NEBULA_BUFFER"
+id      = "92163963559c4f4892bf750a8523b8d4"
+
+[vars]
+# PRIMARY_ORIGIN is injected at deploy time via --var (AWS IP changes on restart)
+# Run: export $(grep -v '^#' .env | xargs) && wrangler deploy --var PRIMARY_ORIGIN:"http://${AWS_PUBLIC_IP}:8080"
+AZURE_ORIGIN   = "http://4.193.207.72:8080"
+
+# NEBULA_REPLAY_TOKEN is NOT stored here.
+# Inject it as an encrypted secret:
+#   wrangler secret put NEBULA_REPLAY_TOKEN
+
+[[routes]]
+pattern   = "nebula.debayan.dev/*"
+zone_name = "debayan.dev"
