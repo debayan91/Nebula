@@ -65,3 +65,11 @@ Thumbs.db
 .project
 .pydevproject
 .settings/
+
+# Terraform
+.terraform/
+.terraform.*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
